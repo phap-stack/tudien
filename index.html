@@ -749,8 +749,14 @@ textarea {
           "https://docs.google.com/spreadsheets/d/e/2PACX-1vQaT7qGHzF8ZQ3GpeYeyLRiVO-D3lCD0kuVZ4O8smwExhgrAyachxhQEctSaUYMqDVWoEzaB94DPAzY/pub?output=csv",
 
         // Điền URL CSV của bảng Pháp hành khi có.
-        practice: ""
+        practice: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTzOnQrGY--A3njq1CrH5xWPUJzckd4lXzZ4L35-ahNgzN7B6tDzZe4fz_AjlZwaJGyAPQ72OZeyAod/pub?output=csv"
       },
+
+      practiceTabs: [
+        { gid: "0", category: "Nghi thức Yết ma" },
+        { gid: "1908466915", category: "Nghi thức tụng giới" },
+        { gid: "750310677", category: "Sám hối" }
+      ],
 
       rulesTabs: [
         { gid: "0", category: "Giới Tỳ kheo" },
@@ -1110,7 +1116,7 @@ textarea {
         names.includes("phamtuong")
       );
 
-    const isPractice =
+    const isPractice = (names.includes("tengoi") && names.includes("nhomnghithuc")) ||
       (
         names.includes("tenphaphanh") ||
         names.includes("ten")
@@ -1141,7 +1147,8 @@ textarea {
       normalizedHeaders.includes("phamtuong")
     );
 
-  const titleIndex = normalizedHeaders.findIndex(
+  const practiceSheet = normalizedHeaders.includes("nhomnghithuc") && normalizedHeaders.includes("tengoi");
+  const titleIndex = practiceSheet ? normalizedHeaders.indexOf("tengoi") : normalizedHeaders.findIndex(
     name => [
       "term",
       "tenhocgioi",
@@ -1234,6 +1241,9 @@ textarea {
       }
     });
 
+    if (practiceSheet) {
+      record["Chữ Hán"] = getField(record, "Tên chữ Hán");
+    }
     if (isRulesTable) {
       const hasContent = contentIndexes.some(
         index => (values[index] || "").trim() !== ""
@@ -1646,7 +1656,7 @@ function searchScore(item, query) {
       loading[type] = true;
       dataMessages[type] = "Đang tải dữ liệu…";
 
-      const cached = readStorage("vinaya:cache:" + type, null);
+      const cached = readStorage("vinaya:cache:" + (type === "practice" ? "practice:tabs" : type), null);
 
       if (!database[type].length && cached?.rows) {
         try {
@@ -1677,8 +1687,10 @@ function searchScore(item, query) {
 
         const tabWarnings = [];
         let successfulTabs = 0;
-        const rows = type === "rules"
-          ? (await Promise.all(CONFIG.rulesTabs.map(async (tab) => {
+        const tabs = type === "practice" ? CONFIG.practiceTabs :
+          type === "rules" ? CONFIG.rulesTabs : null;
+        const rows = tabs
+          ? (await Promise.all(tabs.map(async (tab) => {
               const url = new URL(source);
               url.searchParams.set("gid", tab.gid);
               try {
@@ -1713,7 +1725,7 @@ function searchScore(item, query) {
               }
             }))).flat()
           : await fetchRows(source);
-        if (type === "rules" && successfulTabs === 0) {
+        if (tabs && successfulTabs === 0) {
           throw new Error(tabWarnings.join(" · "));
         }
         const items = buildItems(rows, type);
@@ -1721,7 +1733,7 @@ function searchScore(item, query) {
         database[type] = items;
 
         saveStorage(
-          "vinaya:cache:" + type,
+          "vinaya:cache:" + (type === "practice" ? "practice:tabs" : type),
           {
             rows,
             updated: new Date().toISOString()
@@ -2030,6 +2042,12 @@ function searchScore(item, query) {
           ["related", "Liên hệ"],
           ["source", "資料來源"]
         ];
+      } else if (getField(item.row, "Nhóm nghi thức")) {
+        sections = [
+          "Đối tượng áp dụng", "Bộ luật y cứ", "Ý nghĩa và mục đích",
+          "Điều kiện thực hiện", "Trình tự thực hiện", "Toàn văn nghi thức",
+          "Giải thích và lưu ý", "Tài liệu tham khảo"
+        ].map(label => [label, label]);
       } else {
         sections = [
           ["content", "Nội dung pháp hành"],
