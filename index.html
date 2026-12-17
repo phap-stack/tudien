@@ -509,6 +509,18 @@ textarea {
   font-weight: normal;
 }
 
+/* Pháp hành: tên Việt, chữ Hán và phân loại cùng căn trái. */
+.results .result-card.practice-result {
+  grid-template-columns: minmax(0, 1fr);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.results .result-card.practice-result .han {
+  grid-column: 1;
+}
+.results .result-card.practice-result .han:empty {
+  display: none;
+}
   </style>
 
 </head>
@@ -1855,6 +1867,7 @@ function searchScore(item, query) {
           "result-card"
         );
 
+        if (item.type === "practice") button.classList.add("practice-result");
         if (item.type === "rules") {
   button.classList.add("rule-result");
 
@@ -1876,7 +1889,13 @@ function searchScore(item, query) {
 
   // Dòng 2: Tên gọi; giữ nguyên lớp định dạng hiện có.
   const nameLine = createElement("div", undefined, "rule-name-line");
-  nameLine.append(createElement("span", item.title, "rule-name"));
+  // Tách lời giải thích sau tên chữ Hán, chỉ trong danh sách Học giới.
+  const parts = item.title.match(/^([\s\S]*?[(（][^()（）]*\p{Script=Han}[^()（）]*[)）])\s*[-–—]?\s*(\p{Script=Latin}[\s\S]*)$/u)
+    || item.title.match(/^([^\r\n]+)\r?\n\s*[-–—]?\s*(\p{Script=Latin}[\s\S]*)$/u);
+  nameLine.append(createElement("span", parts ? parts[1].trim() : item.title, "rule-name"));
+  if (parts) {
+    nameLine.append(createElement("div", parts[2].trim(), "rule-name rule-explanation"));
+  }
 
   button.append(ruleHeading, nameLine);
 } else {
